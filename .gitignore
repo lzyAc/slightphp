@@ -1,0 +1,7 @@
+.server.pid
+.server.log
+composer.lock
+vendor/
+qa-home-*.png
+samples/app/index/thumbnail/thumbnail.png
+samples/app/templates_c/*.tpl
