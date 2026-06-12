@@ -23,6 +23,19 @@ This roadmap keeps the original goal of SlightPHP intact: a tiny dispatching cor
 - Fix PHP 8.x deprecations without changing public routing behavior.
 - Preserve current `SlightPHP::run()`, `setAppDir()`, default zone/page/entry, aliases, and split-flag behavior.
 
+## Upgrade Status
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Runtime compatibility | Not started | PHP 8.x warnings and deprecated cleanup still need a dedicated pass. |
+| HTTP layer | Not started | PSR-7/PSR-15 adapters are planned but not implemented. |
+| Package architecture | Not started | Composer/PSR-4 cleanup is intentionally separate from behavior changes. |
+| Developer experience | Started | Local `Makefile`, refreshed homepage, and design QA notes exist. |
+| Database / Cache | Initial done | Connection pooling, Query Builder, PSR-16-style cache facade, docs, and local benchmark are implemented. Further backend-specific tuning can be separate. |
+| Security | Not started | Middleware and validation helpers are still pending. |
+| Testing / CI | Started | Local DB/cache benchmark script exists; CI is still pending. |
+| Async / Services | Not started | Workerman/Swoole examples are still pending. |
+
 ## Phase 2: Composer And Autoloading
 
 - Move toward PSR-4 autoloading for framework and plugins.

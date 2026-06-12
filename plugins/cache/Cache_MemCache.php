@@ -83,7 +83,7 @@ if(class_exists("Memcached",false)){
 			return $this->_memcache->set($key,$value,$expire);
 		}
 	}
-}else{
+}elseif(class_exists("Memcache",false)){
 	class Cache_MemcacheEngine extends \Memcache{
 		private $_memcache;
 		public function __construct(){
@@ -132,6 +132,24 @@ if(class_exists("Memcached",false)){
 		}
 		public function set($key,$value,$expire=0){
 			return $this->_memcache->set($key,$value,0,$expire);
+		}
+	}
+}else{
+	class Cache_MemcacheEngine{
+		public function addServer($host,$port=11211,$weight=10,$timeout=1){
+			return false;
+		}
+		public function addServers($hosts=array()){
+			return false;
+		}
+		public function del($keys){
+			return false;
+		}
+		public function get($keys){
+			return false;
+		}
+		public function set($key,$value,$expire=0){
+			return false;
 		}
 	}
 }

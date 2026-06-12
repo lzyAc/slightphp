@@ -20,6 +20,7 @@
 if(!defined("SLIGHTPHP_PLUGINS_DIR"))define("SLIGHTPHP_PLUGINS_DIR",dirname(__FILE__));
 require_once(SLIGHTPHP_PLUGINS_DIR."/SConfig.php");
 require_once(SLIGHTPHP_PLUGINS_DIR."/cache/Cache_MemCache.php");
+require_once(SLIGHTPHP_PLUGINS_DIR."/cache/SimpleCache.php");
 class SCache extends \SlightPHP\Cache_MemCache{
 	public function __construct(){
 		parent::__construct();
@@ -42,13 +43,23 @@ class SCache extends \SlightPHP\Cache_MemCache{
 		if($engine=="apc" && extension_loaded("apc")){
 			require_once(SLIGHTPHP_PLUGINS_DIR."/cache/CacheObject.php");
 			require_once(SLIGHTPHP_PLUGINS_DIR."/cache/Cache_APC.php");
-			return new Cache_APC;
+			return new \SlightPHP\Cache_APC;
 		}elseif($engine=="file"){
 			require_once(SLIGHTPHP_PLUGINS_DIR."/cache/CacheObject.php");
 			require_once(SLIGHTPHP_PLUGINS_DIR."/cache/Cache_File.php");
-			return new Cache_File;
+			return new \SlightPHP\Cache_File;
 		}
 		return false;
+	}
+	static function simple($engine='file',$params=array()){
+		$cache = self::getCacheEngine($engine);
+		if(!$cache){
+			return false;
+		}
+		if(!empty($params)){
+			$cache->init($params);
+		}
+		return new \SlightPHP\SimpleCache($cache);
 	}
 	
 	static function setConfigFile($file){

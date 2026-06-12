@@ -20,6 +20,7 @@
  */
 namespace SlightPHP;
 require_once(SLIGHTPHP_PLUGINS_DIR."/db/DbPDO.php");
+require_once(SLIGHTPHP_PLUGINS_DIR."/db/DbQuery.php");
 class Db{
 	/**
 	 * 
@@ -62,6 +63,13 @@ class Db{
 	 *
 	 */
 	private $error=array('code'=>0,'msg'=>"");
+	private static $connectionPoolEnabled=false;
+	private static $connectionPool=array();
+	private static $connectionStats=array(
+		"created"=>0,
+		"reused"=>0,
+		"failed"=>0,
+	);
 	/**
 	 *
 	 */
@@ -85,7 +93,7 @@ class Db{
 		if(empty($this->params)){
 			return false;
 		}
-		return $this->init($this->params);
+		return $this->init($this->params,true);
 	}
 	/**
 	 * construct
@@ -100,7 +108,7 @@ class Db{
 	 * @param bool $params.persistent 
 	 * @param int $param.port=3306
 	 */
-	public function init($params){
+	public function init($params,$forceReconnect=false){
 		if(is_object($params))$params=(array)$params;
 
 		if(!isset($params['engine']) || !in_array($params['engine'],$this->allow_engines)){
@@ -109,17 +117,60 @@ class Db{
 		$this->setEngine($params['engine']);
 
 		$this->params=$params;
-		$this->engine = new \SlightPHP\DbPDO($this->params);
-		$this->engine->init($this->params);
-		if($this->engine->connect()===false){
-			$this->error['code']=$this->engine->errno();
-			$this->error['msg']=$this->engine->error();
+		$key = self::connectionKey($this->params);
+		if(!$forceReconnect && self::$connectionPoolEnabled && isset(self::$connectionPool[$key])){
+			$this->engine = self::$connectionPool[$key];
+			self::$connectionStats["reused"]++;
+			return true;
+		}
+
+		$engine = new \SlightPHP\DbPDO($this->params);
+		$engine->init($this->params);
+		if($engine->connect()===false){
+			$this->error['code']=$engine->errno();
+			$this->error['msg']=$engine->error();
+			self::$connectionStats["failed"]++;
 			if(defined("DEBUG")){
 				trigger_error("{$this->engine_name} ( ".print_r($this->error,true).")");
 			}
 			return false;
 		}
+		$this->engine = $engine;
+		self::$connectionStats["created"]++;
+		if(self::$connectionPoolEnabled){
+			self::$connectionPool[$key]=$this->engine;
+		}
 		return true;
+	}
+	public static function setConnectionPoolEnabled($enabled=true){
+		self::$connectionPoolEnabled = (bool)$enabled;
+	}
+	public static function isConnectionPoolEnabled(){
+		return self::$connectionPoolEnabled;
+	}
+	public static function clearConnectionPool(){
+		self::$connectionPool=array();
+	}
+	public static function resetConnectionStats(){
+		self::$connectionStats=array(
+			"created"=>0,
+			"reused"=>0,
+			"failed"=>0,
+		);
+	}
+	public static function getConnectionStats(){
+		return self::$connectionStats + array(
+			"poolSize"=>count(self::$connectionPool),
+			"poolEnabled"=>self::$connectionPoolEnabled,
+		);
+	}
+	private static function connectionKey($params){
+		ksort($params);
+		unset($params["password"]);
+		return sha1(serialize($params));
+	}
+	public function table($table){
+		return new DbQuery($this,$table);
 	}
 	/**
 	 * is count 
@@ -302,6 +353,9 @@ class Db{
 	 */
 	public function insert($table,$item="",$isreplace=false,$isdelayed=false,$update=array(),$ignore=false){
 		$table = $this->buildsql($table, "AS");
+		if($this->engine_name=="pdo_sqlite" && (is_array($item) || is_object($item))){
+			return $this->insertSqlite($table,$item,$isreplace,$ignore);
+		}
 		if($isreplace==true){
 			$command="REPLACE";
 		}else{
@@ -325,6 +379,28 @@ class Db{
 			$sql.="ON DUPLICATE KEY UPDATE $v";
 		}
 		return $this->query($sql,$this->merge_params($params,$params2));
+	}
+	private function insertSqlite($table,$item,$isreplace=false,$ignore=false){
+		$fields=array();
+		$marks=array();
+		$params=array();
+		foreach($item as $key=>$value){
+			$fields[]=$key;
+			$marks[]="?";
+			$params[]=$value;
+		}
+		if(empty($fields)){
+			return false;
+		}
+		if($isreplace){
+			$command="REPLACE";
+		}elseif($ignore){
+			$command="INSERT OR IGNORE";
+		}else{
+			$command="INSERT";
+		}
+		$sql="$command INTO $table (".implode(",",$fields).") VALUES (".implode(",",$marks).")";
+		return $this->query($sql,$params);
 	}
 
 	/**

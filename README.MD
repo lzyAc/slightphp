@@ -34,6 +34,15 @@ composer require "hetao29/slightphp:^4.0.0"
   - 插件STpl模板类，高效与灵活，比Smarty轻量级不少！
   - 其它更多灵活可定制的插件，请查看wiki或者samples下的例子
 
+### 现代化升级进展
+当前 fork 保持 SlightPHP 小核心和插件分离的设计，同时开始补齐现代 PHP 工程能力。已启动的 Database / Cache 升级包括：
+
+  - 可选 PDO 连接复用和连接统计
+  - 轻量 Query Builder，不强绑 ORM
+  - PSR-16 风格 Simple Cache 门面
+
+详细用法见 `docs/database-cache-modernization.md`，整体升级状态见 `docs/modernization-roadmap.md`。
+
 ### Hello, world!
 #### 第一步
 在网站根目录下，建立index.php
@@ -202,4 +211,3 @@ location ~ \.php$ {
 4.0.0
 
 **Free Software, MIT License!**
-
