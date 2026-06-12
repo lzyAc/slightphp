@@ -41,7 +41,7 @@ composer require "hetao29/slightphp:^4.0.0"
   - 轻量 Query Builder，不强绑 ORM
   - PSR-16 风格 Simple Cache 门面
 
-详细用法见 `docs/database-cache-modernization.md`，整体升级状态见 `docs/modernization-roadmap.md`。
+详细用法见 `wiki/SDb.md`，整体升级状态见 `docs/modernization-roadmap.md`。
 
 ### Hello, world!
 #### 第一步
@@ -177,11 +177,11 @@ SlightPHP::setAppDir("/home/www/myAppdir");
 
 #### 插件导航 
 
-Wiki文档地址：https://github.com/hetao29/slightphp/tree/master/wiki  
+Wiki文档地址：https://github.com/lzyAc/slightphp/tree/lzy/modernization-start/wiki
 API文档地址：http://hetao29.github.io/slightphp/
   
 STpl 模板插件 https://github.com/hetao29/slightphp/blob/master/wiki/STpl.md  
-SDb 数据库插件 https://github.com/hetao29/slightphp/blob/master/wiki/SDb.md  
+SDb 数据库插件 https://github.com/lzyAc/slightphp/blob/lzy/modernization-start/wiki/SDb.md
 
 SRedis 缓存Redis插件 https://github.com/hetao29/slightphp/blob/master/wiki/SRedis.md  
 SConfig 配置文件插件 https://github.com/hetao29/slightphp/blob/master/wiki/SConfig.md  

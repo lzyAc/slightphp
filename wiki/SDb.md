@@ -620,3 +620,265 @@ class User extends SDb{
         }
 }
 ```
+
+
+# 现代化追加：Database / Cache 与 User CRUD Demo #
+
+这一节是当前 fork 的新增内容，旧版 `SDb`、ORM、外键和基础 CRUD 说明仍然保留在上文。新增能力的目标是保留原有调用方式，同时补齐现代 PHP 项目常见的连接管理、轻量 Query Builder 和缓存抽象。
+
+## 升级范围 ##
+
+  * PDO 连接复用：默认关闭，需要时显式开启，避免破坏旧项目行为
+  * 连接统计：可以观察创建、复用、失败和连接池大小
+  * 可选 Query Builder：只包装常用 CRUD，不强绑 ORM
+  * PSR-16 风格 Cache 门面：统一 `get`、`set`、`delete`、`getMultiple` 等常用方法
+  * 保持旧 API 可用：`select`、`selectOne`、`insert`、`update`、`delete`、`query`、`execute` 不删除
+
+## PDO 连接复用 ##
+
+连接复用默认关闭。需要时显式开启：
+
+```php
+SDb::setConnectionPoolEnabled(true);
+
+$db = new SDb();
+$db->useConfig("default","main");
+
+$stats = SDb::getConnectionStats();
+```
+
+可用方法：
+
+```php
+SDb::setConnectionPoolEnabled(true);
+SDb::isConnectionPoolEnabled();
+SDb::clearConnectionPool();
+SDb::resetConnectionStats();
+SDb::getConnectionStats();
+```
+
+统计字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `created` | 实际创建的 PDO engine 数 |
+| `reused` | 从连接池复用的次数 |
+| `failed` | 连接失败次数 |
+| `poolSize` | 当前池内连接数量 |
+| `poolEnabled` | 当前连接池开关 |
+
+## Query Builder ##
+
+Query Builder 是可选能力，适合简单 CRUD。复杂 SQL 仍然可以使用 `query()` 或旧版 `select()`。
+
+```php
+$db = new SDb();
+$db->useConfig("default","main");
+
+$userId = $db->table("user")->insert(array(
+    "name"=>"demo_user",
+    "email"=>"demo@slightphp.local",
+    "password"=>md5("secret123"),
+    "status"=>1,
+));
+
+$row = $db->table("user")
+    ->where("id",$userId)
+    ->first();
+
+$db->table("user")
+    ->where("id",$userId)
+    ->update(array("status"=>2));
+
+$list = $db->table("user")
+    ->select(array("id","name","email","status"))
+    ->orderBy(array("id"=>"DESC"))
+    ->limit(20)
+    ->get();
+
+$db->table("user")
+    ->where("id",$userId)
+    ->delete();
+```
+
+支持的方法：
+
+| 方法 | 说明 |
+| --- | --- |
+| `table($table)` | 选择表并返回 Query Builder |
+| `select($items)` | 设置查询字段 |
+| `where($condition,$value = null)` | 设置条件，支持数组和字段值形式 |
+| `whereRaw($condition,$params = array())` | 设置带 `?` 绑定参数的原始条件 |
+| `leftJoin($leftjoin)` | 设置 LEFT JOIN |
+| `groupBy($groupby)` | 设置 GROUP BY |
+| `orderBy($orderby)` | 设置 ORDER BY |
+| `limit($limit,$page = 1)` | 设置分页 |
+| `withCount($count = true)` | 是否计算总数 |
+| `get()` | 查询多条，返回 `DbData` |
+| `first()` | 查询一条，返回数组或 `false` |
+| `insert($items,$update = array(),$ignore = false)` | 插入 |
+| `update($items)` | 更新 |
+| `delete()` | 删除 |
+
+旧 API 仍然有效：
+
+```php
+$db->select("user",array("id"=>1));
+$db->selectOne("user",array("email"=>"demo@slightphp.local"));
+$db->insert("user",array("name"=>"demo_user"));
+$db->update("user",array("id"=>1),array("status"=>2));
+$db->delete("user",array("id"=>1));
+```
+
+## User CRUD Demo ##
+
+本 demo 使用上文已有的两张表：
+
+```sql
+CREATE TABLE user (
+id int(11) NOT NULL auto_increment,
+name varchar(32) not null default "",
+email varchar(100) not null default "",
+password varchar(32) not null default "",
+status tinyint(4) default 1,
+PRIMARY KEY  (id),
+unique key email(email),
+unique key name(name)
+);
+
+CREATE TABLE user_profile (
+user_id int(11) NOT NULL,
+address varchar(32) default "",
+phone varchar(100) default "",
+mobile varchar(32) default "",
+PRIMARY KEY  (user_id)
+);
+```
+
+项目内已经提供可运行示例：
+
+  * `samples/app/user/db.class.php`：封装 `user` 和 `user_profile` 的 CRUD
+  * `samples/app/user/main.page.php`：浏览器访问 demo，输出 create/read/list/update/delete 结果
+  * `tests/user_crud_demo.php`：CLI 自测脚本，使用临时 SQLite 数据库，不依赖本机 MySQL
+
+创建用户：
+
+```php
+$userDb = new user_db();
+$userId = $userDb->createUser("demo_user","demo@slightphp.local","secret123",array(
+    "address"=>"Shanghai",
+    "phone"=>"021-12345678",
+    "mobile"=>"13800000000",
+));
+```
+
+读取用户和资料：
+
+```php
+$user = $userDb->getUser($userId);
+```
+
+返回示例：
+
+```php
+array(
+    "id"=>1,
+    "name"=>"demo_user",
+    "email"=>"demo@slightphp.local",
+    "status"=>1,
+    "address"=>"Shanghai",
+    "phone"=>"021-12345678",
+    "mobile"=>"13800000000",
+);
+```
+
+查询列表：
+
+```php
+$users = $userDb->listUsers(20);
+```
+
+更新用户和资料：
+
+```php
+$rows = $userDb->updateUser($userId,array("status"=>2),array(
+    "address"=>"Hangzhou",
+    "mobile"=>"13900000000",
+));
+```
+
+删除用户：
+
+```php
+$rows = $userDb->deleteUser($userId);
+```
+
+浏览器访问：
+
+```bash
+make start
+```
+
+```text
+http://127.0.0.1:8000/index.php/user/main/entry
+```
+
+页面会自动创建测试数据、读取、列表、更新、删除，并输出 JSON 结果。demo 会优先使用 `samples/config/db.conf`；如果本机 MySQL 不可用，会 fallback 到临时 SQLite 文件，方便本机直接验证。
+
+## PSR-16 风格 Cache 门面 ##
+
+`SCache::simple()` 会基于现有 cache engine 返回统一方法名的缓存对象。
+
+```php
+$cache = SCache::simple("file",array(
+    "dir"=>"/tmp/slightphp-cache",
+    "depth"=>2,
+));
+
+$cache->set("name","SlightPHP",60);
+$value = $cache->get("name","default");
+$exists = $cache->has("name");
+$cache->delete("name");
+
+$cache->setMultiple(array("a"=>1,"b"=>2),60);
+$values = $cache->getMultiple(array("a","b","missing"),null);
+$cache->deleteMultiple(array("a","b"));
+```
+
+说明：当前阶段是 PSR-16 风格门面，还没有把 `psr/simple-cache` 加入 Composer 依赖。这样可以先保持 package contract 稳定，后续 Composer 清理阶段再决定是否正式实现接口。
+
+## 本机自测 ##
+
+Database / Cache 压测：
+
+```bash
+php tests/db_cache_benchmark.php 5000
+```
+
+User CRUD 自测：
+
+```bash
+php tests/user_crud_demo.php
+```
+
+`tests/db_cache_benchmark.php` 使用 SQLite 和 file cache，可以在干净 Mac 上运行，不依赖 MySQL、Redis 或 Memcache。测试内容包括：
+
+  * 关闭连接池时的 DB init/query
+  * 开启连接池时的 DB init/query
+  * Query Builder insert/select/update
+  * Simple Cache set/get 压力循环
+
+当前本机压测结果：
+
+| Case | Total | Average | Connection stats |
+| --- | ---: | ---: | --- |
+| DB without pool | 188.715 ms | 0.0377 ms | created 5000, reused 0 |
+| DB with pool | 6.893 ms | 0.0014 ms | created 1, reused 4999 |
+| File cache set/get | 395.197 ms | 0.0790 ms | 25303.84 ops/sec |
+
+## 兼容边界 ##
+
+  * 连接池默认关闭，旧项目不会自动改变连接生命周期
+  * Query Builder 不替代 ORM，也不移除旧 API
+  * `SCache::simple()` 是新增门面，旧的 `SCache::init()` 方式仍然保留
+  * sample 中 `password` 字段按原表结构保留 `varchar(32)`，demo 使用 `md5()` 只是为了匹配旧表结构。正式业务建议把字段升级到足够长度，并使用 `password_hash()`
